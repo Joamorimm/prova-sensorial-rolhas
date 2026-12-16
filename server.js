@@ -7,6 +7,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { Server } = require('socket.io');
 const nodemailer = require('nodemailer');
 
@@ -519,15 +520,49 @@ async function guardarAuditoria(lista) {
 // ---------- Autenticação básica opcional ----------
 // Define as variáveis de ambiente APP_USER e APP_PASS no Railway para pedir
 // utilizador/password antes de abrir a app (recomendado, já que o link fica público).
-if (process.env.APP_USER && process.env.APP_PASS) {
+// 16/12/2026: a mesma proteção passa a valer também para o Socket.IO (antes, o Socket.IO não passava
+// por este controlo: com APP_USER/APP_PASS definidos, quem soubesse o link conseguia na mesma
+// receber todos os lotes em tempo real, sem password). Depois de entrar com utilizador/password, o
+// browser recebe um cookie (ps_auth) que o Socket.IO verifica ao ligar. Se a password mudar no
+// Railway, o cookie antigo deixa de valer sozinho. Também passa a aceitar passwords com ":".
+const AUTH_ATIVA = !!(process.env.APP_USER && process.env.APP_PASS);
+const AUTH_COOKIE = 'ps_auth';
+const AUTH_COOKIE_VALOR = AUTH_ATIVA
+  ? crypto.createHash('sha256').update(`prova-sensorial|${process.env.APP_USER}|${process.env.APP_PASS}`).digest('hex')
+  : '';
+function iguaisSeguro(a, b) {
+  const ba = Buffer.from(String(a));
+  const bb = Buffer.from(String(b));
+  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+}
+function basicAuthValida(hdr) {
+  if (!hdr || !hdr.startsWith('Basic ')) return false;
+  const txt = Buffer.from(hdr.slice(6), 'base64').toString();
+  const i = txt.indexOf(':'); // só o 1º ":" separa — a password pode conter ":"
+  if (i < 0) return false;
+  return iguaisSeguro(txt.slice(0, i), process.env.APP_USER) && iguaisSeguro(txt.slice(i + 1), process.env.APP_PASS);
+}
+function cookieAuthValido(cookieHdr) {
+  if (!cookieHdr) return false;
+  const par = cookieHdr.split(';').map((s) => s.trim()).find((s) => s.startsWith(AUTH_COOKIE + '='));
+  return !!par && iguaisSeguro(par.slice(AUTH_COOKIE.length + 1), AUTH_COOKIE_VALOR);
+}
+if (AUTH_ATIVA) {
   app.use((req, res, next) => {
-    const hdr = req.headers.authorization;
-    if (hdr && hdr.startsWith('Basic ')) {
-      const [u, p] = Buffer.from(hdr.slice(6), 'base64').toString().split(':');
-      if (u === process.env.APP_USER && p === process.env.APP_PASS) return next();
+    if (basicAuthValida(req.headers.authorization)) {
+      if (!cookieAuthValido(req.headers.cookie)) {
+        const https = req.secure || req.headers['x-forwarded-proto'] === 'https';
+        res.append('Set-Cookie', `${AUTH_COOKIE}=${AUTH_COOKIE_VALOR}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}${https ? '; Secure' : ''}`);
+      }
+      return next();
     }
     res.set('WWW-Authenticate', 'Basic realm="Prova Sensorial"');
     res.status(401).send('Autenticação necessária.');
+  });
+  io.use((socket, next) => {
+    const h = socket.request.headers;
+    if (basicAuthValida(h.authorization) || cookieAuthValido(h.cookie)) return next();
+    next(new Error('Autenticação necessária.'));
   });
 }
 

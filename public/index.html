@@ -439,7 +439,7 @@ textarea#taPrioridadesInputInicio{min-height:110px;font-family:ui-monospace,mono
       <div class="toolbar-mini no-print" style="justify-content:center;">
         <!-- 25/09/2026: botão aumentado a pedido da Joana — é agora o único/principal ponto de entrada
              do ecrã, por isso fica bem maior e mais fácil de tocar. -->
-        <button class="btn btn-primary" style="flex:0 0 auto;font-size:1.4rem;padding:22px 48px;border-radius:14px;font-weight:700;" onclick="abrirScannerCodigoBarras()">Ler Código de Barras</button>
+        <button class="btn btn-primary" style="flex:0 0 auto;font-size:1.4rem;padding:22px 48px;border-radius:14px;font-weight:700;background:var(--green);border-color:#5a6748;" onclick="abrirScannerCodigoBarras()">Ler Código de Barras</button>
         <button class="btn btn-sm hidden" id="btnGerarLoteTeste" style="border:1px dashed var(--muted);flex:0 0 auto;" onclick="gerarLoteTeste()" title="Fase de testes — cria um lote de teste vazio, disponível hoje, para correres a prova toda à mão. Tira este botão depois de validares tudo.">Gerar lote de teste (DEV)</button>
         <button class="btn btn-sm hidden" id="btnAlertaP3" style="border-color:var(--prio-u);color:var(--prio-u);font-weight:700;flex:0 0 auto;" onclick="abrirAlertaProvador3()" title="Lote(s) com divergência entre provadores por resolver — precisam do 3º provador">⚠ Provador 3: <span id="contagemAlertaP3">0</span></button>
       </div>
@@ -519,7 +519,7 @@ textarea#taPrioridadesInputInicio{min-height:110px;font-family:ui-monospace,mono
    abre a app de novo, telemóveis onde o service worker falhe, etc.). Sobe-se o APP_BUILD sempre que
    se entrega uma versão nova; a app compara-o periodicamente com o que está mesmo publicado no
    servidor (buscando o próprio index.html) e, se forem diferentes, avisa e atualiza sozinha. */
-const APP_BUILD = '2026-09-29-01';
+const APP_BUILD = '2026-12-16-01';
 function verificarNovaVersao(){
   fetch('/index.html?v=' + Date.now(), { cache: 'no-store' })
     .then(r => r.ok ? r.text() : null)

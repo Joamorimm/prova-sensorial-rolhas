@@ -46,6 +46,24 @@ Depois disto, a app abre com ícone próprio, em ecrã inteiro, como uma app nor
 mas continua a ser a mesma página web por trás, atualizada automaticamente sempre
 que voltares a abrir.
 
+## Variáveis de ambiente (Railway → Settings → Variables)
+
+Todas são opcionais — sem nenhuma, a app funciona, mas sem password, sem email e com os dados
+num ficheiro local. Os detalhes de cada uma estão nos comentários do `server.js`.
+
+| Variável | Para quê |
+|---|---|
+| `DATABASE_URL` | Guarda os lotes em Postgres (recomendado). No Railway: `${{Postgres.DATABASE_URL}}`. |
+| `DATA_DIR` | Pasta dos dados quando não há Postgres (ex. `/data`, dentro de um Volume). |
+| `APP_USER`, `APP_PASS` | Utilizador/password para abrir a app. Protege também a sincronização em tempo real (Socket.IO). |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `ALERT_EMAIL_FROM` | Servidor de email (alertas e backups). |
+| `ALERT_EMAIL_TO` | Quem recebe o aviso "lote precisa do 3º provador". |
+| `SHAREPOINT_TENANT_ID`, `SHAREPOINT_CLIENT_ID`, `SHAREPOINT_CLIENT_SECRET`, `SHAREPOINT_SITE_HOSTNAME`, `SHAREPOINT_SITE_PATH`, `SHAREPOINT_FOLDER_PATH` | Backup diário para um site SharePoint da empresa (passos no topo do `server.js`). |
+| `BACKUP_EMAIL_TO` | Destinatário do backup por email, se o SharePoint não estiver configurado ou falhar. |
+| `BACKUP_HORA` | Hora (Lisboa, `HH:mm`) do backup diário — por omissão `23:50`. |
+| `BACKUPS_DIR` | Pasta da cópia local dos backups (ex. `/data/backups`, dentro de um Volume). |
+| `WIPE_DATA_ON_START` | `true` apaga TODOS os lotes ao arrancar. Usar uma vez e voltar a remover! |
+
 ## Testar localmente antes de publicar
 
 ```
@@ -56,6 +74,19 @@ npm start
 Depois abre `http://localhost:3000` no browser. Para testares a sincronização entre
 "utilizadores", abre o mesmo endereço em duas abas/dispositivos diferentes — uma
 alteração numa aparece na outra em poucos segundos.
+
+### Testes automáticos
+
+Precisam de duas bibliotecas extra, que não vão para o Railway:
+
+```
+npm install --no-save jsdom socket.io-client
+node test_fase1.js      # regras da app (public/index.html)
+npm start               # noutra janela, e depois:
+node test_sync.js       # sincronização em tempo real entre utilizadores
+```
+
+**Importante:** a app que o servidor publica é a `public/index.html`. É essa que se edita.
 
 ## Limitações a ter em conta
 
