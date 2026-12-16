@@ -2,7 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
 
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+// 16/12/2026: testa a app que o servidor publica de facto (public/index.html) — antes lia uma cópia
+// antiga do index.html na raiz da pasta, que já não era a versão em uso.
+const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
 
 let pass = 0, fail = 0;
 function ok(cond, label) {
@@ -245,7 +247,9 @@ function run() {
   const concluiuP3 = w.eval(`concluirRegisto(); state.lotes['LT0008'].registos.p3.concluido`);
   ok(concluiuP3 === true, 'O 3º provador conclui a prova com o mesmo botão "Concluir e Assinar" de sempre');
   const l8 = w.eval(`state.lotes['LT0008'].decisao`);
-  ok(l8.final === 'concluido' && l8.temFrascosParaLevantar === true && l8.decididoPor === 'Teresa Pinto', 'Ao assinar, o lote fica decidido sozinho (direto) — sem clicar em Aprovar/Rejeitar — conclui e fica pronto para o Levantamento');
+  // 16/12/2026: regra atual — só há frascos a levantar se 2 dos 3 provadores coincidirem no mesmo
+  // frasco; aqui o P3 não marcou nada, por isso o lote fecha sem frascos a levantar.
+  ok(l8.final === 'concluido' && l8.temFrascosParaLevantar === false && l8.decididoPor === 'Teresa Pinto', 'Ao assinar, o lote fica decidido sozinho (direto) — sem clicar em Aprovar/Rejeitar — e, sem coincidência de 2 em 3 provadores, fica sem frascos a levantar');
 
   w.eval(`openLoteDetail('LT0008');`);
   const textoConcluidaFieldset = w.eval(`Array.from(document.querySelectorAll('#overlayLote fieldset')).find(fs=>fs.querySelector('legend') && fs.querySelector('legend').textContent==='Prova Concluída').textContent`);
@@ -587,14 +591,13 @@ function run() {
   ok(w.eval(`grupoLoteLAB(state.lotes['LTK2'])`) === 'concluidos', 'Um lote com diaPrevisto de ontem mas fechado hoje (decisao.data = hoje) entra em "Concluídos" — o que importa é quando foi FECHADO, não o dia para que estava previsto (29/09/2026, a pedido da Joana)');
   ok(w.eval(`grupoLoteLAB(state.lotes['LTH'])`) === 'historico', 'Um lote fechado num dia anterior (decisao.data antiga) migra para "Histórico", mesmo tendo diaPrevisto de ontem');
 
-  // 3 colunas visíveis de imediato (Planeados/WIP/Concluídos) — sem tabs para trocar de vista
-  const textoPlaneados = w.eval(`document.getElementById('labColPlaneados').textContent`);
-  ok(/LTP/.test(textoPlaneados) && !/LTW/.test(textoPlaneados) && !/LTK/.test(textoPlaneados), 'A coluna "Planeados" mostra só os lotes por começar');
+  // 29/09/2026: a coluna "Planeados" saiu do LAB (ficam 2 colunas: WIP/Concluídos) — os lotes por
+  // começar continuam a contar como 'planeados', mas só aparecem na grelha de Lotes.
+  ok(!w.eval(`document.getElementById('labColPlaneados')`), 'O LAB já não tem coluna "Planeados" (só WIP e Concluídos)');
   const textoWip = w.eval(`document.getElementById('labColWip').textContent`);
   ok(/LTW/.test(textoWip) && !/LTP/.test(textoWip) && !/LTK/.test(textoWip), 'A coluna "WIP" mostra só os lotes em curso');
   const textoConcluidos = w.eval(`document.getElementById('labColConcluidos').textContent`);
   ok(/LTK/.test(textoConcluidos) && /LTK2/.test(textoConcluidos) && !/LTH/.test(textoConcluidos), 'A coluna "Concluídos" mostra só os lotes fechados hoje (o LTH, fechado noutro dia, não aparece)');
-  ok(w.eval(`document.getElementById('labContPlaneados').textContent`) === '1', 'A coluna Planeados mostra a contagem correta');
   ok(w.eval(`document.getElementById('labContWip').textContent`) === '1', 'A coluna WIP mostra a contagem correta');
   ok(w.eval(`document.getElementById('labContConcluidos').textContent`) === '2', 'A coluna Concluídos mostra a contagem correta');
 
@@ -924,7 +927,6 @@ function run() {
     state.lotes['LTCB'] = criarLoteVazio('LTCB'); state.lotes['LTCB'].diaPrevisto = hojeStr(); state.lotes['LTCB'].decisao.final = 'concluido'; state.lotes['LTCB'].decisao.data = hojeStr();
     switchView('lab');
   `);
-  ok(!w.eval(`document.getElementById('labColPlaneados').parentElement.querySelector('.lab-col-copy')`), 'A coluna Planeados já não tem botão "Copiar"');
   ok(!w.eval(`document.getElementById('labColWip').parentElement.querySelector('.lab-col-copy')`), 'A coluna WIP já não tem botão "Copiar"');
   ok(!!w.eval(`document.getElementById('labColConcluidos').parentElement.querySelector('.lab-col-copy')`), 'A coluna Concluídos continua a ter o botão "Copiar"');
   let textoCopiado = null;
@@ -1364,7 +1366,9 @@ function run() {
         const p3ItensA = w.eval(`state.lotes['LTP3A'].registos.p3.itens.length`);
         const decididoPorA = w.eval(`state.lotes['LTP3A'].decisao.decididoPor`);
         ok(finalA === 'concluido' && finalB === 'concluido', 'concluirTodosP3() conclui os 2 lotes (não há aprovado/rejeitado, só "concluído")');
-        ok(temLevantarA === true && temLevantarB === true, 'O motor de decisão calcula sozinho que há frascos para levantar, por causa do frasco Forte já registado por P1/P2');
+        // 16/12/2026: regra de 21/10/2026 — só há frascos a levantar se pelo menos 2 dos 3 provadores
+        // marcarem o mesmo frasco; aqui só um provador marcou e o P3 não marcou nada.
+        ok(temLevantarA === false && temLevantarB === false, 'O motor de decisão calcula sozinho que NÃO há frascos para levantar: o frasco Forte foi marcado só por 1 dos 3 provadores');
         ok(provador3A === '' && provador3B === '', 'concluirTodosP3() não pede nem preenche o nome do 3º provador (fica em branco)');
         ok(p3ConcluidoA === true && p3ItensA === 0, 'concluirTodosP3() marca o registo do Provador 3 como concluído, sem qualquer frasco novo assinalado');
         ok(decididoPorA === 'Provador 3', 'Sem nome preenchido, a decisão fica atribuída ao rótulo genérico "Provador 3"');
@@ -1394,7 +1398,7 @@ function run() {
         w.eval(`concluirTodosP3();`);
         const finalC = w.eval(`state.lotes['LTP3C'].decisao.final`);
         const temLevantarC = w.eval(`state.lotes['LTP3C'].decisao.temFrascosParaLevantar`);
-        ok(finalC === 'concluido' && temLevantarC === true, 'concluirTodosP3() conclui mesmo lotes ainda dentro da janela de espera de 30 min entre provadores');
+        ok(finalC === 'concluido' && temLevantarC === false, 'concluirTodosP3() conclui mesmo lotes ainda dentro da janela de espera de 30 min entre provadores');
 
         // ---------- 30c) concluirTodosP3() deixa de fora lotes ainda bloqueados até amanhã ----------
         w.eval(`
