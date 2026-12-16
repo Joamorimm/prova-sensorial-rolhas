@@ -519,7 +519,7 @@ textarea#taPrioridadesInputInicio{min-height:110px;font-family:ui-monospace,mono
    abre a app de novo, telemóveis onde o service worker falhe, etc.). Sobe-se o APP_BUILD sempre que
    se entrega uma versão nova; a app compara-o periodicamente com o que está mesmo publicado no
    servidor (buscando o próprio index.html) e, se forem diferentes, avisa e atualiza sozinha. */
-const APP_BUILD = '2026-09-29-01';
+const APP_BUILD = '2026-12-16-01';
 function verificarNovaVersao(){
   fetch('/index.html?v=' + Date.now(), { cache: 'no-store' })
     .then(r => r.ok ? r.text() : null)
